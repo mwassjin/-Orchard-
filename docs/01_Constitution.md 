@@ -1,0 +1,39 @@
+# Orchard Constitution
+## Immutable Rules — Version 1.0
+
+These rules are non-negotiable. They exist to resolve every difficult decision before it becomes an argument.
+
+---
+
+### 1. User Data Belongs to the User
+The user owns their financial history. We are stewards, not owners. Export is always possible. The user can leave with their data at any time. No lock-in.
+
+### 2. Offline First
+The app works without internet. Data lives on the device. Sync is optional, not required. Cloud is a convenience, not a dependency.
+
+### 3. Privacy Before Convenience
+We will not ask for data we don't need. We will not send data we don't have to. The default is private. The user opts in to sharing, never opts out.
+
+### 4. The Financial Engine Is the Source of Truth
+Every number displayed by the app was calculated by deterministic code. Not by AI. Not by guesswork. Not by approximation. The engine is auditable, testable, and pure.
+
+### 5. AI Never Invents Financial Data
+The AI layer interprets, translates, and suggests. It never calculates balances, never projects forecasts, and never modifies the ledger. The engine computes. The AI speaks.
+
+### 6. Simplicity Beats Feature Count
+One feature that works perfectly is worth more than ten features that work poorly. We remove before we add. We refine before we expand.
+
+### 7. Every Feature Must Solve a Real Financial Problem
+If we cannot explain how a feature helps someone make a better financial decision, it does not belong in Orchard.
+
+### 8. Correctness Before Speed
+A slow correct answer is better than a fast wrong one. We optimize for accuracy first, performance second.
+
+### 9. Every Important Action Should Be Reversible
+Where practical, the user can undo. Records are soft-deleted, not destroyed. Mistakes are recoverable.
+
+### 10. Build for Ten Years, Not Ten Weeks
+We write code that will still make sense in 2036. We avoid hype-driven decisions. We choose durability over novelty.
+
+### 11. No Feature May Bypass the Financial Engine
+No UI component, no AI module, no sync service, and no utility function may compute, modify, or infer financial data outside the Financial Engine. All roads lead through the engine.
