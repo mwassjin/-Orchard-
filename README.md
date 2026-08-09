@@ -22,8 +22,8 @@ Orchard is a personal financial operating system — offline-first, multi-curren
 | Stage | Status |
 |---|---|
 | STG 0: Foundation & Documentation | ✅ Locked |
-| STG 1: Repository Structure | 🔄 In Progress |
-| STG 2: Core Infrastructure | ⏳ Pending |
+| STG 1: Repository Structure | ✅ Complete |
+| STG 2: Core Infrastructure | 🔄 In Progress |
 | STG 3: Core Services | ⏳ Pending |
 | STG 4: Validation | ⏳ Pending |
 | STG 5: Smart Features | ⏳ Pending |
