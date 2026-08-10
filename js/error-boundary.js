@@ -29,7 +29,8 @@
  * - The boundary does not intentionally serialize arbitrary application objects
  *   or application state. Error messages/stacks may be displayed for local
  *   debugging and should not contain financial data.
- * - The boundary owns the lifecycle state. app.js signals completion.
+ * - The boundary owns the lifecycle state. app.js signals completion
+ *   through the explicit API: window.__orchardBoundary.mounted()
  */
 
 (function() {
@@ -39,14 +40,13 @@
   if (window.__orchardErrorBoundary) return;
   window.__orchardErrorBoundary = true;
 
-  // ─── LIFECYCLE HANDSHAKE ───────────────────────────────────────────
-  // The boundary owns this flag. app.js sets it to true when initialization
-  // is fully complete. Until then, the app is in "startup" phase.
-  window.__orchardMounted = false;
-
   // ─── CONSTANTS ─────────────────────────────────────────────────────
   const STORAGE_KEY = '__orchard_startup_retry';
   const MAX_AUTO_RETRIES = 1;
+
+  // ─── INTERNAL LIFECYCLE STATE ──────────────────────────────────────
+  // Private. Never exposed directly. Only modified through the public API.
+  let _mounted = false;
 
   // ─── VERSION RESOLUTION ────────────────────────────────────────────
   // app.js sets window.__orchardVersion. The boundary never hardcodes it.
@@ -57,28 +57,6 @@
       return 'unknown';
     }
   }
-
-  // ─── LIFECYCLE COMPLETION HOOK ─────────────────────────────────────
-  // When app.js finishes initialization, it sets __orchardMounted = true.
-  // We intercept that assignment to clear retry state.
-  let _mounted = false;
-  Object.defineProperty(window, '__orchardMounted', {
-    get: function() { return _mounted; },
-    set: function(value) {
-      _mounted = !!value;
-      if (_mounted) {
-        // Startup succeeded. Clear the retry marker so a future failure
-        // in this same tab session gets a fresh retry attempt.
-        try {
-          sessionStorage.removeItem(STORAGE_KEY);
-        } catch {
-          // If we can't clear it, the worst case is the next failure
-          // won't auto-reload — which is the safe fallback anyway.
-        }
-      }
-    },
-    configurable: true
-  });
 
   // ─── ONLINE CHECK ──────────────────────────────────────────────────
   function isOnline() {
@@ -199,6 +177,8 @@
    * "database" and "storage" are too broad — Orchard will use those words
    * in ordinary runtime contexts. Defer authoritative classification
    * to the future persistence layer.
+   *
+   * CRITICAL: Uses internal _mounted state, NOT any global property.
    */
   function classifyErrorType(message) {
     const msg = (message || '').toLowerCase();
@@ -207,7 +187,8 @@
         msg.includes('idb')) {
       return 'storage';
     }
-    if (!window.__orchardMounted) {
+    // Check internal _mounted. Never window.__orchardMounted.
+    if (!_mounted) {
       return 'startup';
     }
     return 'runtime';
@@ -282,7 +263,7 @@
   function handleError(message, source, lineno, colno, error, fromPromise) {
     // Always log
     console.error('[Orchard Error Boundary]', {
-      phase: window.__orchardMounted ? 'post-init' : 'pre-init',
+      phase: _mounted ? 'post-init' : 'pre-init',
       fromPromise,
       message, source, lineno, colno
     });
@@ -391,6 +372,70 @@
     handleError(message, '', 0, 0, error, true);
     event.preventDefault();
   };
+
+  // ─── PUBLIC LIFECYCLE API ──────────────────────────────────────────
+  /**
+   * Exposes an explicit, discoverable, and protected contract for app.js.
+   *
+   * STG 2 INVARIANT:
+   *   mounted() signals that STG 2 bootstrap initialisation completed
+   *   successfully, the initial UI was rendered into the DOM, and the
+   *   error-recovery boundary has been informed. It does not imply that
+   *   persistence, services, transactional readiness, or full application
+   *   readiness have been established.
+   *
+   * FUTURE EVOLUTION:
+   *   As persistence and services are introduced, this invariant will
+   *   expand. A full state machine (initializing → storageReady → uiReady
+   *   → fullyMounted) will be documented in the Architecture when those
+   *   stages arrive. For STG 2, keep it minimal: one transition from
+   *   startup to runtime.
+   */
+  const boundaryApi = {
+    /**
+     * Signals that Orchard has successfully completed initialization.
+     *
+     * CONTRACT:
+     * - Call exactly once after STG 2 bootstrap initialization is complete and the initial UI has been rendered.
+     * - Idempotent: additional calls are silently ignored.
+     * - Monotonic: once true, never returns to false.
+     * - Throw-free under normal operation.
+     * - Side effect: clears the startup retry marker in sessionStorage
+     *   and switches the boundary from startup-recovery to runtime mode.
+     * - If never called, the boundary treats all errors as startup errors.
+     */
+    mounted: function() {
+      if (_mounted) return;
+      _mounted = true;
+      try {
+        sessionStorage.removeItem(STORAGE_KEY);
+      } catch {
+        // Safe fallback: next failure won't auto-reload
+      }
+      console.log('[Orchard] Error boundary: phase switched to post-init.');
+    },
+
+    /**
+     * Returns true if the app has signaled successful initialization.
+     *
+     * FOR DEBUGGING AND TESTING OBSERVABILITY ONLY.
+     * Normal application code should not manipulate lifecycle state through this.
+     * The only lifecycle transition should remain: mounted().
+     */
+    isMounted: function() {
+      return _mounted;
+    }
+  };
+
+  // Freeze the API object to prevent accidental mutation
+  Object.freeze(boundaryApi);
+
+  // Protect the namespace from accidental replacement
+  Object.defineProperty(window, '__orchardBoundary', {
+    value: boundaryApi,
+    configurable: false,
+    writable: false
+  });
 
   // ─── SIGNAL ACTIVE ─────────────────────────────────────────────────
   console.log('[Orchard] Error boundary active. Phase: pre-init.');
